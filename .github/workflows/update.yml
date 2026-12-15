@@ -8,10 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests && python fetch.py
+      - run: pip install requests cryptography && python fetch.py
         env:
           CANVAS_TOKEN: ${{ secrets.CANVAS_TOKEN }}
           CANVAS_URL: ${{ secrets.CANVAS_URL }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
       - run: |
           git config user.name bot && git config user.email bot@x.com
           git add docs && git commit -m update || true
