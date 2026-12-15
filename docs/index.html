@@ -7,8 +7,6 @@
   <div id="s"></div>
 </form>
 <script>
-const MODEL = "gpt-4o-mini";   // change to a model your provider offers
-const API = "https://api.openai.com/v1/chat/completions";
 let canvas = [];
 const get = k => JSON.parse(localStorage[k] || "[]");
 const set = (k,v) => localStorage[k] = JSON.stringify(v);
@@ -26,35 +24,23 @@ function draw(){
 fetch("assignments.json").then(r=>r.json()).then(d=>{canvas=d;draw();});
 draw();
 
-k.onclick = () => { const v = prompt("Paste your AI API key (saved only in this browser)"); if(v) localStorage.key_ = v; };
-
-f.onsubmit = async e => {
+f.onsubmit = e => {
   e.preventDefault();
-  if(!localStorage.key_) return s.textContent = "Set your API key first.";
-  s.textContent = "Thinking...";
-  const list = all().map((a,i)=>({n:i, course:a.course, title:a.title, due:a.due}));
-  try{
-    const r = await fetch(API, {method:"POST",
-      headers:{"Content-Type":"application/json","Authorization":"Bearer "+localStorage.key_},
-      body: JSON.stringify({model:MODEL, response_format:{type:"json_object"},
-        messages:[
-          {role:"system",content:`Current time: ${new Date().toString()}. Current list: ${JSON.stringify(list)}.
-Reply only JSON: {"actions":[{"type":"add","course":string|null,"title":string,"due":ISO 8601|null} or {"type":"remove","n":number}]}. Use an empty array if the request is unclear.`},
-          {role:"user",content:t.value}]})});
-    const j = await r.json();
-    const acts = JSON.parse(j.choices[0].message.content).actions || [];
-    const cur = all(), mine = get("mine"), hidden = get("hidden");
-    let msg = [];
-    for(const x of acts){
-      if(x.type==="add"){ mine.push({course:x.course,title:x.title,due:x.due}); msg.push("Added "+x.title); }
-      if(x.type==="remove" && cur[x.n]){
-        const a = cur[x.n], i = mine.findIndex(m=>id(m)===id(a));
-        if(i>=0) mine.splice(i,1); else hidden.push(id(a));
-        msg.push("Removed "+a.title);
-      }
-    }
-    set("mine",mine); set("hidden",hidden);
-    t.value=""; s.textContent = msg.join(", ") || "Nothing changed."; draw();
-  }catch(err){ s.textContent = "Error: " + err.message; }
+  const v = t.value.trim(), mine = get("mine"), hidden = get("hidden");
+  if(/^add /i.test(v)){
+    const [title, due] = v.slice(4).split("|").map(x=>x.trim());
+    const d = due ? new Date(due) : null;
+    mine.push({title, due: d && !isNaN(d) ? d.toISOString() : null});
+    s.textContent = "Added " + title;
+  } else if(/^remove /i.test(v)){
+    const q = v.slice(7).trim().toLowerCase();
+    const hit = all().filter(a=>a.title.toLowerCase().includes(q));
+    hit.forEach(a=>{
+      const i = mine.findIndex(m=>id(m)===id(a));
+      if(i>=0) mine.splice(i,1); else hidden.push(id(a));
+    });
+    s.textContent = "Removed " + hit.length;
+  } else s.textContent = "Start with add or remove.";
+  set("mine",mine); set("hidden",hidden); t.value=""; draw();
 };
 </script>
