@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests && python fetch.py && python email.py
+      - run: pip install requests && python fetch.py && python summary.py
         env:
           CANVAS_TOKEN: ${{ secrets.CANVAS_TOKEN }}
           CANVAS_URL: ${{ secrets.CANVAS_URL }}
