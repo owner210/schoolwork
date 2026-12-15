@@ -1,8 +1,60 @@
-<!doctype html><meta charset="utf-8"><title>Assignments</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Assignments</title>
 <h1>My Assignments</h1><ul id="l"></ul>
+<form id="f" style="position:sticky;bottom:0;background:#fff;padding:8px;border-top:1px solid #ccc">
+  <input id="t" placeholder="add or remove, e.g. remove english essay" style="width:65%">
+  <button>Go</button> <button type="button" id="k">API key</button>
+  <div id="s"></div>
+</form>
 <script>
-fetch("assignments.json").then(r=>r.json()).then(d=>{
- d.sort((a,b)=>new Date(a.due)-new Date(b.due));
- l.innerHTML=d.map(a=>`<li><b>${a.course}</b>: <a href="${a.url}">${a.title}</a> – ${a.due?new Date(a.due).toLocaleString():"no date"}</li>`).join("");
-});
+const MODEL = "gpt-4o-mini";   // change to a model your provider offers
+const API = "https://api.openai.com/v1/chat/completions";
+let canvas = [];
+const get = k => JSON.parse(localStorage[k] || "[]");
+const set = (k,v) => localStorage[k] = JSON.stringify(v);
+const id = a => (a.title||"") + "|" + (a.due||"");
+
+function all(){
+  const hidden = get("hidden");
+  return [...canvas, ...get("mine")]
+    .filter(a => !hidden.includes(id(a)))
+    .sort((a,b)=>new Date(a.due||"2100")-new Date(b.due||"2100"));
+}
+function draw(){
+  l.innerHTML = all().map(a=>`<li><b>${a.course||"Personal"}</b>: ${a.url?`<a href="${a.url}">${a.title}</a>`:a.title} – ${a.due?new Date(a.due).toLocaleString():"no date"}</li>`).join("");
+}
+fetch("assignments.json").then(r=>r.json()).then(d=>{canvas=d;draw();});
+draw();
+
+k.onclick = () => { const v = prompt("Paste your AI API key (saved only in this browser)"); if(v) localStorage.key_ = v; };
+
+f.onsubmit = async e => {
+  e.preventDefault();
+  if(!localStorage.key_) return s.textContent = "Set your API key first.";
+  s.textContent = "Thinking...";
+  const list = all().map((a,i)=>({n:i, course:a.course, title:a.title, due:a.due}));
+  try{
+    const r = await fetch(API, {method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+localStorage.key_},
+      body: JSON.stringify({model:MODEL, response_format:{type:"json_object"},
+        messages:[
+          {role:"system",content:`Current time: ${new Date().toString()}. Current list: ${JSON.stringify(list)}.
+Reply only JSON: {"actions":[{"type":"add","course":string|null,"title":string,"due":ISO 8601|null} or {"type":"remove","n":number}]}. Use an empty array if the request is unclear.`},
+          {role:"user",content:t.value}]})});
+    const j = await r.json();
+    const acts = JSON.parse(j.choices[0].message.content).actions || [];
+    const cur = all(), mine = get("mine"), hidden = get("hidden");
+    let msg = [];
+    for(const x of acts){
+      if(x.type==="add"){ mine.push({course:x.course,title:x.title,due:x.due}); msg.push("Added "+x.title); }
+      if(x.type==="remove" && cur[x.n]){
+        const a = cur[x.n], i = mine.findIndex(m=>id(m)===id(a));
+        if(i>=0) mine.splice(i,1); else hidden.push(id(a));
+        msg.push("Removed "+a.title);
+      }
+    }
+    set("mine",mine); set("hidden",hidden);
+    t.value=""; s.textContent = msg.join(", ") || "Nothing changed."; draw();
+  }catch(err){ s.textContent = "Error: " + err.message; }
+};
 </script>
