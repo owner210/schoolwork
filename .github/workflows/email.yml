@@ -1,0 +1,20 @@
+name: daily-summary
+on:
+  schedule: [{cron: "0 12 * * *"}]
+  workflow_dispatch:
+permissions: {contents: read, issues: write}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests && python fetch.py && python email.py
+        env:
+          CANVAS_TOKEN: ${{ secrets.CANVAS_TOKEN }}
+          CANVAS_URL: ${{ secrets.CANVAS_URL }}
+      - run: |
+          if [ -s summary.md ]; then
+            gh issue create --title "Assignments to check" --body-file summary.md --assignee "${{ github.repository_owner }}"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
