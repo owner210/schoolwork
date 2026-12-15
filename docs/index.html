@@ -1,46 +1,60 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Assignments</title>
-<h1>My Assignments</h1><ul id="l"></ul>
-<form id="f" style="position:sticky;bottom:0;background:#fff;padding:8px;border-top:1px solid #ccc">
-  <input id="t" placeholder="add or remove, e.g. remove english essay" style="width:65%">
-  <button>Go</button> <button type="button" id="k">API key</button>
-  <div id="s"></div>
-</form>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui;max-width:700px;margin:auto;padding:12px 12px 90px}
+h3{margin:18px 0 4px}
+li{list-style:none;padding:4px 0}
+.over{color:#d33}.soon{color:#e80}.done{color:gray;text-decoration:line-through}
+.miss{background:#d33;color:#fff;border-radius:4px;padding:0 5px;font-size:12px}
+form{position:fixed;bottom:0;left:0;right:0;background:Canvas;padding:8px;border-top:1px solid #888}
+</style>
+<h1>My Assignments</h1>
+<label><input type="checkbox" id="h"> Hide done and past</label>
+<div id="l"></div>
+<form id="f"><input id="t" placeholder="add math hw | 2026-12-18 17:00  /  remove english" style="width:80%"> <button>Go</button><div id="s"></div></form>
 <script>
-let canvas = [];
-const get = k => JSON.parse(localStorage[k] || "[]");
-const set = (k,v) => localStorage[k] = JSON.stringify(v);
-const id = a => (a.title||"") + "|" + (a.due||"");
+let canvas=[];
+const get=(k,d="[]")=>JSON.parse(localStorage[k]||d), set=(k,v)=>localStorage[k]=JSON.stringify(v);
+const id=a=>(a.title||"")+"|"+(a.due||"");
+const all=()=>{const hid=get("hidden");return [...canvas,...get("mine")].filter(a=>!hid.includes(id(a))).sort((a,b)=>new Date(a.due||"2100")-new Date(b.due||"2100"));};
+h.checked=localStorage.hide==="1"; h.onchange=()=>{localStorage.hide=h.checked?"1":"0";draw();};
 
-function all(){
-  const hidden = get("hidden");
-  return [...canvas, ...get("mine")]
-    .filter(a => !hidden.includes(id(a)))
-    .sort((a,b)=>new Date(a.due||"2100")-new Date(b.due||"2100"));
-}
+function left(ms){const m=Math.round(Math.abs(ms)/60000);
+ const t=m<60?m+"m":m<1440?Math.round(m/60)+"h":Math.round(m/1440)+"d";
+ return ms<0?t+" overdue":"due in "+t;}
+function group(d){
+ if(!d) return "No date";
+ const now=new Date(),day=new Date(now.getFullYear(),now.getMonth(),now.getDate()),x=new Date(d);
+ const diff=Math.floor((new Date(x.getFullYear(),x.getMonth(),x.getDate())-day)/864e5);
+ return diff<0?"Overdue":diff==0?"Today":diff==1?"Tomorrow":diff<7?"This week":"Later";}
+
 function draw(){
-  l.innerHTML = all().map(a=>`<li><b>${a.course||"Personal"}</b>: ${a.url?`<a href="${a.url}">${a.title}</a>`:a.title} – ${a.due?new Date(a.due).toLocaleString():"no date"}</li>`).join("");
+ const done=get("done"),order=["Overdue","Today","Tomorrow","This week","Later","No date"],g={};
+ all().forEach(a=>{
+  const isDone=done.includes(id(a))||a.submitted, ms=a.due?new Date(a.due)-Date.now():null;
+  if(h.checked&&(isDone||(ms!==null&&ms<0)))return;
+  const cls=isDone?"done":ms!==null&&ms<0?"over":ms!==null&&ms<172800000?"soon":"";
+  const name=a.url?`<a href="${a.url}">${a.title}</a>`:a.title;
+  (g[group(a.due)]??=[]).push(`<li class="${cls}"><input type="checkbox" data-id="${id(a).replace(/"/g,"&quot;")}" ${isDone?"checked":""}> <b>${a.course||"Personal"}</b>: ${name} ${a.missing?'<span class="miss">MISSING</span>':""} – ${a.due?new Date(a.due).toLocaleString()+" ("+left(ms)+")":"no date"}</li>`);
+ });
+ l.innerHTML=order.filter(k=>g[k]).map(k=>`<h3>${k}</h3><ul style="padding:0">${g[k].join("")}</ul>`).join("")||"Nothing here.";
+ l.querySelectorAll("input[data-id]").forEach(c=>c.onchange=()=>{
+  let d=get("done"); d=c.checked?[...d,c.dataset.id]:d.filter(x=>x!==c.dataset.id); set("done",d); draw();});
 }
 fetch("assignments.json").then(r=>r.json()).then(d=>{canvas=d;draw();});
-draw();
+draw(); setInterval(draw,60000);
 
-f.onsubmit = e => {
-  e.preventDefault();
-  const v = t.value.trim(), mine = get("mine"), hidden = get("hidden");
-  if(/^add /i.test(v)){
-    const [title, due] = v.slice(4).split("|").map(x=>x.trim());
-    const d = due ? new Date(due) : null;
-    mine.push({title, due: d && !isNaN(d) ? d.toISOString() : null});
-    s.textContent = "Added " + title;
-  } else if(/^remove /i.test(v)){
-    const q = v.slice(7).trim().toLowerCase();
-    const hit = all().filter(a=>a.title.toLowerCase().includes(q));
-    hit.forEach(a=>{
-      const i = mine.findIndex(m=>id(m)===id(a));
-      if(i>=0) mine.splice(i,1); else hidden.push(id(a));
-    });
-    s.textContent = "Removed " + hit.length;
-  } else s.textContent = "Start with add or remove.";
-  set("mine",mine); set("hidden",hidden); t.value=""; draw();
+f.onsubmit=e=>{
+ e.preventDefault(); const v=t.value.trim(),mine=get("mine"),hid=get("hidden");
+ if(/^add /i.test(v)){
+  const [title,due]=v.slice(4).split("|").map(x=>x.trim()),d=due?new Date(due):null;
+  mine.push({title,due:d&&!isNaN(d)?d.toISOString():null}); s.textContent="Added "+title;
+ }else if(/^remove /i.test(v)){
+  const q=v.slice(7).trim().toLowerCase(),hit=all().filter(a=>a.title.toLowerCase().includes(q));
+  hit.forEach(a=>{const i=mine.findIndex(m=>id(m)===id(a)); if(i>=0)mine.splice(i,1); else hid.push(id(a));});
+  s.textContent="Removed "+hit.length;
+ }else s.textContent="Start with add or remove.";
+ set("mine",mine);set("hidden",hid);t.value="";draw();
 };
 </script>
