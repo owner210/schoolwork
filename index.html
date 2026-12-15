@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Assignments</title>
+<h1>My Assignments</h1><ul id="l"></ul>
+<script>
+fetch("assignments.json").then(r=>r.json()).then(d=>{
+ d.sort((a,b)=>new Date(a.due)-new Date(b.due));
+ l.innerHTML=d.map(a=>`<li><b>${a.course}</b>: <a href="${a.url}">${a.title}</a> – ${a.due?new Date(a.due).toLocaleString():"no date"}</li>`).join("");
+});
+</script>
